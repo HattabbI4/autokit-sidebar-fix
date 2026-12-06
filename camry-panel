@@ -1,0 +1,21 @@
+#!/system/bin/sh
+boot=$(cat /proc/sys/kernel/random/boot_id) || exit 1
+visible=true
+log -t CamryPanel "started $boot"
+while :; do
+    desired=true
+    state=$(run-as local.camry.paneltrace cat files/panel-state 2>/dev/null)
+    if [ "$state" = "$boot 5" ]; then
+        if dumpsys activity activities | grep mResumedActivity | grep -q 'cn.manstep.phonemirrorBox/\.MainActivity '; then
+            desired=false
+        fi
+    fi
+    if [ "$visible" != "$desired" ]; then
+        output=$(am startservice -n yandex.auto/.ui.navigationbar.NavigationBarService --ez pref_show_window "$desired" 2>&1)
+        case "$output" in
+            *Error*|*Exception*) ;;
+            *'Starting service:'*) visible=$desired; log -t CamryPanel "visible=$visible" ;;
+        esac
+    fi
+    sleep 2
+done
